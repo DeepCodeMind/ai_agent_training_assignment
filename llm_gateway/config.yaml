@@ -1,0 +1,13 @@
+models:
+  deepseek-chat:
+    provider: deepseek
+    base_url: https://api.deepseek.com
+    # api_key 通过环境变量 DEEPSEEK_API_KEY 设置
+
+rate_limiter:
+  default_rpm: 60  # 每分钟请求数，Phase 3 启用
+
+retry:
+  max_attempts: 3
+  base_delay: 1.0  # 秒
+  max_delay: 30.0  # 秒
