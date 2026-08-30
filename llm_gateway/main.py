@@ -1,29 +1,24 @@
-import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
 
 from core.config import AppConfig
 from routers import chat
 from schemas.error import GatewayException
 
-app = FastAPI(title="LLM Gateway", version="0.1.0")
 
-
-@app.on_event("startup")
-async def startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     config_path = Path(__file__).parent / "config.yaml"
     config = AppConfig.load(str(config_path))
     app.state.config = config
+    yield
 
 
-# 注入 config 到 router 依赖
-async def _get_config() -> AppConfig:
-    return app.state.config
+app = FastAPI(title="LLM Gateway", version="0.1.0", lifespan=lifespan)
 
-
-chat.get_config = _get_config  # type: ignore
+app.include_router(chat.router, prefix="/v1")
 
 
 @app.exception_handler(GatewayException)

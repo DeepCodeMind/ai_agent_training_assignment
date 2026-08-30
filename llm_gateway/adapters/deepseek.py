@@ -31,8 +31,9 @@ class DeepSeekAdapter(BaseAdapter):
                 type="server_error",
             )
 
+        upstream_model = self.config.upstream_model or request.model
         payload = {
-            "model": request.model,
+            "model": upstream_model,
             "messages": [m.model_dump() for m in request.messages],
             "stream": False,
         }

@@ -11,6 +11,7 @@ class ModelConfig(BaseModel):
     provider: str
     base_url: str
     api_key: Optional[str] = None
+    upstream_model: Optional[str] = None  # 上游 API 实际模型名，不传则用配置的 key
 
 
 class RateLimiterConfig(BaseModel):
