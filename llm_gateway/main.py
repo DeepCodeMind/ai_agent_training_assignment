@@ -7,7 +7,7 @@ from prometheus_client import generate_latest
 
 from core.config import AppConfig
 from core.logging import setup_logging
-from core.middleware import RequestIDMiddleware, MetricsMiddleware
+from core.middleware import RequestIDMiddleware, MetricsMiddleware, AuthMiddleware
 from routers import chat, prompts
 from schemas.error import GatewayException
 from services.prompt_service import PromptService
@@ -33,7 +33,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="LLM Gateway", version="0.1.0", lifespan=lifespan)
 
-# 中间件顺序：先加的先执行
+# 中间件顺序：先加的先执行（Auth 在最外层）
+app.add_middleware(AuthMiddleware)
 app.add_middleware(RequestIDMiddleware)
 app.add_middleware(MetricsMiddleware)
 

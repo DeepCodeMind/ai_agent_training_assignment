@@ -1,3 +1,4 @@
+import json as json_module
 from collections.abc import AsyncIterator
 from typing import Optional
 
@@ -48,23 +49,44 @@ class ChatService:
         self._adapters[model] = adapter
         return adapter
 
-    async def _render_system_prompt(
+    async def _render_template(
         self, request: ChatCompletionsRequest
     ) -> ChatCompletionsRequest:
-        """如果 request 中包含模板引用，渲染模板"""
-        if not self.prompt_service:
+        """如果 request 包含模板引用，渲染模板并替换 system message"""
+        if not self.prompt_service or not request.template:
             return request
 
-        # 检查 system message 中是否有模板引用
-        messages = request.messages
-        needs_render = False
-        for msg in messages:
-            if msg.role == "system" and hasattr(msg, "content"):
-                # 检查 content 是否是一个 dict 包含 template 字段
-                # 这里不做复杂处理，由调用方在 system content 中直接传模板名
-                pass
+        rendered = await self.prompt_service.render(
+            request.template.name,
+            request.template.variables,
+            version=request.template.version,
+        )
 
+        # 把渲染后的内容作为 system message 插入到 messages 开头
+        new_messages = list(request.messages)
+        # 如果已有 system message，替换它；否则插入到开头
+        for i, msg in enumerate(new_messages):
+            if msg.role == "system":
+                new_messages[i] = msg.__class__(role="system", content=rendered)
+                break
+        else:
+            from schemas.chat import ChatMessage
+            new_messages.insert(0, ChatMessage(role="system", content=rendered))
+
+        request.messages = new_messages
         return request
+
+    def _validate_json_response(self, content: str, model: str) -> None:
+        """校验 JSON 模式下的响应是否合法"""
+        try:
+            json_module.loads(content)
+        except json_module.JSONDecodeError:
+            raise GatewayException(
+                status_code=502,
+                message=f"Model '{model}' returned invalid JSON when json_object mode was requested: {content[:200]}",
+                code="invalid_json_response",
+                type="upstream_error",
+            )
 
     async def chat_completions(
         self, request: ChatCompletionsRequest
@@ -73,7 +95,7 @@ class ChatService:
         self._rate_limiter.check_rate_limit(request.model)
 
         # 模板渲染
-        request = await self._render_system_prompt(request)
+        request = await self._render_template(request)
 
         adapter = self._get_adapter(request.model)
 
@@ -88,6 +110,11 @@ class ChatService:
             )
         except GatewayException:
             raise
+
+        # JSON 模式校验
+        if request.response_format and request.response_format.type == "json_object":
+            content = response.choices[0].message.content
+            self._validate_json_response(content, request.model)
 
         # 记录 Token 指标
         model = request.model
@@ -111,7 +138,7 @@ class ChatService:
         self._rate_limiter.check_rate_limit(request.model)
 
         # 模板渲染
-        request = await self._render_system_prompt(request)
+        request = await self._render_template(request)
 
         adapter = self._get_adapter(request.model)
         full_response_tokens = 0

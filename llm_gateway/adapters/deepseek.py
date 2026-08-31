@@ -39,6 +39,8 @@ class DeepSeekAdapter(BaseAdapter):
             payload["max_tokens"] = request.max_tokens
         if request.temperature is not None:
             payload["temperature"] = request.temperature
+        if request.response_format is not None and request.response_format.type != "text":
+            payload["response_format"] = request.response_format.model_dump()
         return payload
 
     async def chat_completions(

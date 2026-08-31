@@ -15,6 +15,11 @@ class TemplateRef(BaseModel):
     variables: dict[str, str] = Field(default_factory=dict)
 
 
+class ResponseFormat(BaseModel):
+    """结构化输出格式"""
+    type: str = "text"  # "text" 或 "json_object"
+
+
 class ChatCompletionsRequest(BaseModel):
     model: str
     messages: list[ChatMessage]
@@ -22,6 +27,7 @@ class ChatCompletionsRequest(BaseModel):
     max_tokens: Optional[int] = None
     temperature: Optional[float] = None
     template: Optional[TemplateRef] = None  # Phase 3: 提示词模板引用
+    response_format: Optional[ResponseFormat] = None  # Phase 4: 结构化输出
 
 
 class Usage(BaseModel):
