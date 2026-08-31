@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 
 from schemas.chat import ChatCompletionsRequest, ChatCompletionsResponse
 
@@ -11,4 +12,11 @@ class BaseAdapter(ABC):
         self, request: ChatCompletionsRequest
     ) -> ChatCompletionsResponse:
         """非流式调用"""
+        ...
+
+    @abstractmethod
+    async def stream_chat_completions(
+        self, request: ChatCompletionsRequest
+    ) -> AsyncIterator[dict]:
+        """流式调用，逐条 yield SSE 事件数据"""
         ...

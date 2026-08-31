@@ -1,28 +1,34 @@
+import json
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 
 from schemas.chat import ChatCompletionsRequest, ChatCompletionsResponse
-from schemas.error import GatewayException
 from services.chat_service import ChatService
 
 router = APIRouter()
 
 
 async def get_chat_service(request: Request) -> ChatService:
-    return ChatService(request.app.state.config)
+    prompt_service = getattr(request.app.state, "prompt_service", None)
+    return ChatService(request.app.state.config, prompt_service=prompt_service)
 
 
-@router.post("/chat/completions", response_model=ChatCompletionsResponse)
+@router.post("/chat/completions")
 async def chat_completions(
     request: ChatCompletionsRequest,
     service: ChatService = Depends(get_chat_service),
 ):
-    if request.stream:
-        # Phase 2 实现
-        raise GatewayException(
-            status_code=400,
-            message="Streaming is not yet supported",
-            code="streaming_not_implemented",
-            type="invalid_request_error",
-        )
+    if not request.stream:
+        return await service.chat_completions(request)
 
-    return await service.chat_completions(request)
+    # 流式输出，返回 SSE
+    async def stream():
+        async for chunk in service.stream_chat_completions(request):
+            yield f"data: {json.dumps(chunk)}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        stream(),
+        media_type="text/event-stream",
+        headers={"X-Accel-Buffering": "no"},
+    )

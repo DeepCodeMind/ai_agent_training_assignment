@@ -8,12 +8,20 @@ class ChatMessage(BaseModel):
     content: str
 
 
+class TemplateRef(BaseModel):
+    """提示词模板引用"""
+    name: str
+    version: Optional[int] = None  # 不传则用最新版
+    variables: dict[str, str] = Field(default_factory=dict)
+
+
 class ChatCompletionsRequest(BaseModel):
     model: str
     messages: list[ChatMessage]
     stream: Optional[bool] = False
     max_tokens: Optional[int] = None
     temperature: Optional[float] = None
+    template: Optional[TemplateRef] = None  # Phase 3: 提示词模板引用
 
 
 class Usage(BaseModel):
